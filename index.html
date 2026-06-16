@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Fintech Ledger - Core Transaction Engine</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 p-8">
+    <div class="max-w-6xl mx-auto">
+        <header class="mb-8 border-b border-slate-800 pb-4 flex justify-between items-end">
+            <div>
+                <h1 class="text-3xl font-bold text-emerald-400">FinTech Core Transaction Ledger</h1>
+                <p class="text-slate-400 text-sm">ACID-Compliant Relational Multi-Account Transaction Engine</p>
+            </div>
+            <span class="text-xs font-mono px-3 py-1 bg-slate-900 border border-emerald-500/30 rounded text-emerald-400">Node Cluster: Online</span>
+        </header>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+            <div class="md:col-span-2 space-y-6">
+                <h2 class="text-lg font-semibold text-slate-200">Active Node Wallets</h2>
+                <div id="wallets-container" class="grid grid-cols-1 sm:grid-cols-3 gap-4"></div>
+
+                <div class="bg-slate-900 p-6 rounded-xl border border-slate-800">
+                    <h3 class="text-md font-bold mb-4 text-emerald-400">Initiate Instant Settlement</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
+                        <input type="text" id="sender-id" placeholder="Sender Wallet ID (W-101)" class="bg-slate-950 border border-slate-700 rounded px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-emerald-500" />
+                        <input type="text" id="receiver-id" placeholder="Receiver Wallet ID (W-102)" class="bg-slate-950 border border-slate-700 rounded px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-emerald-500" />
+                        <input type="number" id="transfer-amount" placeholder="Amount (INR)" class="bg-slate-950 border border-slate-700 rounded px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-emerald-500" />
+                    </div>
+                    <button onclick="executeTransfer()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-bold py-2 rounded transition text-sm">Execute Secure Settlement (Atomic Block)</button>
+                </div>
+            </div>
+
+            <div class="bg-slate-900 p-6 rounded-xl border border-slate-800 h-[520px] flex flex-col">
+                <h2 class="text-lg font-bold mb-4 text-slate-200 flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    Central Transaction Stream
+                </h2>
+                <div id="transaction-stream" class="space-y-3 overflow-y-auto flex-1 font-mono text-xs text-slate-400 pr-2"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API = 'http://localhost:5000/api';
+
+        async function systemRefresh() {
+            await loadWallets();
+            await loadTransactions();
+        }
+
+        async function loadWallets() {
+            const res = await fetch(`${API}/wallets`);
+            const wallets = await res.json();
+            document.getElementById('wallets-container').innerHTML = wallets.map(w => `
+                <div class="bg-slate-900 p-4 rounded-xl border border-slate-800">
+                    <div class="text-xs text-slate-500 font-mono font-bold">${w.wallet_id}</div>
+                    <div class="text-sm font-medium text-slate-200 mt-1">${w.account_holder}</div>
+                    <div class="text-2xl font-bold text-emerald-400 mt-3">₹${parseFloat(w.balance).toFixed(2)}</div>
+                </div>
+            `).join('');
+        }
+
+        async function loadTransactions() {
+            const res = await fetch(`${API}/transactions`);
+            const txs = await res.json();
+            document.getElementById('transaction-stream').innerHTML = txs.map(tx => {
+                const isSuccess = tx.status === 'SUCCESS';
+                const statusColor = isSuccess ? 'border-emerald-600 text-emerald-400' : 'border-red-600 text-red-400';
+                return `
+                    <div class="p-3 bg-slate-950 rounded border-l-2 ${statusColor} space-y-1">
+                        <div class="flex justify-between text-[10px] text-slate-500">
+                            <span>${new Date(tx.created_at).toLocaleTimeString()}</span>
+                            <span class="font-bold">${tx.status}</span>
+                        </div>
+                        <div class="text-slate-300">Tx_ID: #${tx.transaction_id} | Amount: <span class="font-bold">₹${tx.amount}</span></div>
+                        <div class="text-[10px] text-slate-500">${tx.sender_wallet_id} &rarr; ${tx.receiver_wallet_id}</div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        async function executeTransfer() {
+            const sender_id = document.getElementById('sender-id').value;
+            const receiver_id = document.getElementById('receiver-id').value;
+            const amount = document.getElementById('transfer-amount').value;
+
+            if(!sender_id || !receiver_id || !amount) return alert('Fill all transaction blocks');
+
+            const res = await fetch(`${API}/transfer`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ sender_id, receiver_id, amount })
+            });
+            const data = await res.json();
+            if(data.error) alert(`Engine Error: ${data.error}`);
+            systemRefresh();
+        }
+
+        systemRefresh();
+    </script>
+</body>
+</html>
